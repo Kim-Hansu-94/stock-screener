@@ -176,6 +176,91 @@ def probe_data_go_kr() -> None:
             print(f"  {path}\n    실패: {type(exc).__name__}: {exc}")
 
 
+def probe_round2() -> None:
+    """2차 점검(2026-12-16) — 이전 작업에 필요한 나머지 값.
+
+    - 업종 코드표(idxcode.mst): 종목 마스터의 지수업종 코드(예: 0027·0013)를 이름으로 바꿀 표.
+    - 코스닥 마스터(kosdaq_code.mst): 코스피 파일과 끝부분 고정폭 길이가 같은지.
+    - 미국 재무부 10년물: 야후 ^TNX 대신 미국 정부 공식 데이터.
+    - KIS 해외 일봉의 주·월 단위(GUBN) · 한 번에 몇 행 · 해외 현재가상세(시총·업종).
+    - KIS 해외 시총순위 다음 쪽(KEYB) · 뉴욕(NYS)·아멕스(AMS).
+    - SEC EDGAR: 연락처 없는 User-Agent로 받아 주는지(재무제표 후보).
+    """
+    print("\n" + "=" * 90)
+    print("4. 2차 점검")
+    print("=" * 90)
+    base = "https://new.real.download.dws.co.kr/common/master/"
+    for fn in ("idxcode.mst.zip", "kosdaq_code.mst.zip"):
+        try:
+            resp = requests.get(base + fn, timeout=60)
+            with zipfile.ZipFile(io.BytesIO(resp.content)) as zf:
+                name = zf.namelist()[0]
+                raw = zf.read(name)
+            lines = [ln.decode("cp949", errors="replace").rstrip("\r") for ln in raw.split(b"\n") if ln.strip()]
+            print(f"\n  {fn}: HTTP {resp.status_code} · {name} · {len(lines)}줄 · 줄 길이 {sorted({len(l) for l in lines})[:6]}")
+            if fn.startswith("idxcode"):
+                for ln in lines[:200]:
+                    print(f"    {ln!r}")
+            else:
+                for code in ("247540", "196170", "035900"):
+                    for ln in lines:
+                        if ln.startswith(code):
+                            print(f"    {code} 길이 {len(ln)} · 앞 {ln[:50]!r}")
+                            print(f"      끝 230자 {ln[-230:]!r}")
+                            break
+        except Exception as exc:  # noqa: BLE001
+            print(f"  {fn} 실패: {type(exc).__name__}: {exc}")
+
+    print("\n  -- 미국 재무부 10년물 --")
+    for url in (
+        "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/daily-treasury-rates.csv/2026/all"
+        "?type=daily_treasury_yield_curve&field_tdr_date_value=2026&page&_format=csv",
+    ):
+        try:
+            r = requests.get(url, timeout=30, headers={"User-Agent": "Mozilla/5.0"})
+            lines = r.text.splitlines()
+            print(f"  HTTP {r.status_code} · {len(r.content)} bytes · {len(lines)}줄")
+            for ln in lines[:3]:
+                print(f"    {ln[:200]}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"  실패: {type(exc).__name__}: {exc}")
+
+    if os.getenv("KIS_APP_KEY"):
+        print("\n  -- KIS 해외 --")
+        today = TODAY.strftime("%Y%m%d")
+        for gubn, label in (("0", "일"), ("2", "월")):
+            kis_get(f"해외주식 기간별시세 AAPL ({label}, GUBN={gubn})",
+                    "/uapi/overseas-price/v1/quotations/dailyprice", "HHDFS76240000",
+                    {"AUTH": "", "EXCD": "NAS", "SYMB": "AAPL", "GUBN": gubn, "BYMD": today, "MODP": "1"})
+        kis_get("해외주식 현재가상세 AAPL", "/uapi/overseas-price/v1/quotations/price-detail", "HHDFS76200200",
+                {"AUTH": "", "EXCD": "NAS", "SYMB": "AAPL"})
+        for excd in ("NYS", "AMS"):
+            kis_get(f"해외주식 시가총액순위 · {excd}", "/uapi/overseas-stock/v1/ranking/market-cap", "HHDFS76350100",
+                    {"EXCD": excd, "CURR_GB": "0", "VOL_RANG": "0", "KEYB": "", "AUTH": ""})
+        # 다음 쪽 — KEYB에 무엇을 넣는지 문서를 못 봐서 흔한 두 방식을 찍어 본다.
+        for keyb in ("100", "2"):
+            kis_get(f"해외주식 시가총액순위 · NAS 다음 쪽(KEYB={keyb})", "/uapi/overseas-stock/v1/ranking/market-cap",
+                    "HHDFS76350100", {"EXCD": "NAS", "CURR_GB": "0", "VOL_RANG": "0", "KEYB": keyb, "AUTH": ""})
+        kis_get("코스피 지수 월봉(FHKUP03500100, M)", "/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice",
+                "FHKUP03500100", {"FID_COND_MRKT_DIV_CODE": "U", "FID_INPUT_ISCD": "0001",
+                                  "FID_INPUT_DATE_1": "20160101", "FID_INPUT_DATE_2": today, "FID_PERIOD_DIV_CODE": "M"})
+        kis_get("SK하이닉스 월봉(FHKST03010100, M)", "/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice",
+                "FHKST03010100", {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": "000660", "FID_INPUT_DATE_1": "20160101",
+                                  "FID_INPUT_DATE_2": today, "FID_PERIOD_DIV_CODE": "M", "FID_ORG_ADJ_PRC": "0"})
+        kis_get("SK하이닉스 일봉 1년(100봉 제한 확인)", "/uapi/domestic-stock/v1/quotations/inquire-daily-itemchartprice",
+                "FHKST03010100", {"FID_COND_MRKT_DIV_CODE": "J", "FID_INPUT_ISCD": "000660", "FID_INPUT_DATE_1": "20251201",
+                                  "FID_INPUT_DATE_2": today, "FID_PERIOD_DIV_CODE": "D", "FID_ORG_ADJ_PRC": "0"})
+
+    print("\n  -- SEC EDGAR (연락처 없는 User-Agent) --")
+    for url in ("https://www.sec.gov/files/company_tickers.json",
+                "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json"):
+        try:
+            r = requests.get(url, timeout=30, headers={"User-Agent": "personal-stock-research-tool"})
+            print(f"  {url}\n    HTTP {r.status_code} · {len(r.content)} bytes · 앞 {r.text[:120]!r}")
+        except Exception as exc:  # noqa: BLE001
+            print(f"  {url} 실패: {type(exc).__name__}: {exc}")
+
+
 def main() -> None:
     load_dotenv()
     print(f"기준일 {TODAY} · 조회 구간 {D1}~{D2}")
@@ -185,6 +270,7 @@ def main() -> None:
         print("KIS_APP_KEY/SECRET 없음 — KIS 점검 건너뜀")
     probe_kis_master()
     probe_data_go_kr()
+    probe_round2()
 
 
 if __name__ == "__main__":
