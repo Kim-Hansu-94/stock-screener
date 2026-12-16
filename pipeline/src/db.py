@@ -166,11 +166,22 @@ class ScreenerDB:
         if rows:
             _batch_upsert(self.client, "realestate_monthly", rows)
 
+    def purge_realestate_news(self) -> int:
+        """`realestate_media`에 남은 네이버 기사 행을 지우고 지운 건수를 돌려준다.
+
+        2026-12-16 전까지 파이프라인이 네이버 뉴스 검색 결과를 이 표에 저장했는데,
+        NAVER API HUB 약관 검색 API 특약 1.3이 검색 결과 저장을 금지한다. 1.4도
+        "기간 경과 시에는 지체 없이 삭제"하라고 하므로, 영상 수집 성패와 무관하게
+        매 실행 첫머리에 지운다.
+        """
+        res = self.client.table("realestate_media").delete().eq("media_type", "news").execute()
+        return len(res.data or [])
+
     def replace_realestate_media(self, rows: list[dict]) -> None:
-        """뉴스·유튜브 링크를 통째로 갈아끼운다 — 날짜별 이력을 안 쌓는 "오늘의
-        스냅샷"이라(어제 뉴스를 보여줄 이유가 없다) upsert가 아니라 전체 삭제 후
-        재삽입이다. rows가 비어 있으면(양쪽 API 다 실패) 지우지 않는다 — 일시적
-        오류로 화면이 통째로 비는 것보다 어제 것이라도 남아 있는 게 낫다.
+        """유튜브 링크를 통째로 갈아끼운다 — 날짜별 이력을 안 쌓는 "오늘의
+        스냅샷"이라 upsert가 아니라 전체 삭제 후 재삽입이다. rows가 비어 있으면
+        (API 실패) 지우지 않는다 — 일시적 오류로 화면이 통째로 비는 것보다 어제
+        것이라도 남아 있는 게 낫다. 네이버 기사는 여기 넣지 않는다(purge_realestate_news).
         """
         if not rows:
             return
