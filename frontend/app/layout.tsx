@@ -17,6 +17,8 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "김한수의 보물지도",
   description: "한국/미국 시장 분위기와 주도섹터, 눌림목 매수 종목을 매일 보여주는 대시보드",
+  // 비밀번호로 잠근 개인용 사이트라 검색엔진에 올리지 않는다(lib/siteAuth.ts 머리말 — 시세의 제3자 제공 금지).
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
