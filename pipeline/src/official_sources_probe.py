@@ -261,6 +261,36 @@ def probe_round2() -> None:
             print(f"  {url} 실패: {type(exc).__name__}: {exc}")
 
 
+def probe_round3() -> None:
+    """3차 점검 — 미국 시총순위 다음 쪽. 2차에서 KEYB=100·2 모두 1쪽이 다시 왔다.
+    KIS 연속조회 관례(요청 헤더 tr_cont='N', 응답 헤더 tr_cont가 M이면 다음 쪽 있음)를 본다."""
+    print("\n" + "=" * 90)
+    print("5. 3차 점검 — 미국 시총순위 연속조회")
+    print("=" * 90)
+    if not os.getenv("KIS_APP_KEY"):
+        return
+    path = "/uapi/overseas-stock/v1/ranking/market-cap"
+    params = {"EXCD": "NAS", "CURR_GB": "0", "VOL_RANG": "0", "KEYB": "", "AUTH": ""}
+    tr_cont = ""
+    for page in range(1, 4):
+        h = kis_auth.headers("HHDFS76350100")
+        h["tr_cont"] = tr_cont
+        h["custtype"] = "P"
+        r = requests.get(f"{KIS}{path}", headers=h, params=params, timeout=20)
+        body = r.json()
+        rows = body.get("output2") or []
+        hdr = {k: v for k, v in r.headers.items() if k.lower() in ("tr_cont", "tr_id", "gt_uid")}
+        first = rows[0].get("rank"), rows[0].get("symb") if rows else None
+        last = rows[-1].get("rank"), rows[-1].get("symb") if rows else None
+        print(f"  {page}쪽: rt_cd={body.get('rt_cd')} msg1={body.get('msg1')!r} 응답헤더={hdr} "
+              f"output1={body.get('output1')} 행 {len(rows)} 처음 {first} 끝 {last}")
+        nxt = r.headers.get("tr_cont", "")
+        if nxt not in ("M", "F"):
+            break
+        tr_cont = "N"
+        time.sleep(0.6)
+
+
 def main() -> None:
     load_dotenv()
     print(f"기준일 {TODAY} · 조회 구간 {D1}~{D2}")
@@ -271,6 +301,7 @@ def main() -> None:
     probe_kis_master()
     probe_data_go_kr()
     probe_round2()
+    probe_round3()
 
 
 if __name__ == "__main__":
