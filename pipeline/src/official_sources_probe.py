@@ -106,9 +106,11 @@ def probe_kis() -> None:
              "FID_INPUT_ISCD": "000660", "FID_INPUT_DATE_1": D1, "FID_INPUT_DATE_2": D2})
 
     # 미국 시총 순위(러셀3000 대용) — 지금은 네이버 api.stock.naver.com
+    # 1차 실행(2026-12-16)에서 rt_cd='2' "ERROR INPUT FIELD NOT FOUND [CURR_GB]"가 왔다 —
+    # 통화구분(0=현지통화)을 넣어 다시 본다. 몇 행씩 주는지·다음 쪽(KEYB)이 있는지도 찍는다.
     kis_get("해외주식 시가총액순위 · 나스닥",
             "/uapi/overseas-stock/v1/ranking/market-cap", "HHDFS76350100",
-            {"EXCD": "NAS", "VOL_RANG": "0", "KEYB": "", "AUTH": ""})
+            {"EXCD": "NAS", "CURR_GB": "0", "VOL_RANG": "0", "KEYB": "", "AUTH": ""})
 
     # 미국 지수 일봉 — 지금은 yfinance(^DJI·^IXIC·^GSPC)
     for code, label in ((".DJI", "다우"), ("COMP", "나스닥"), ("SPX", "S&P500")):
