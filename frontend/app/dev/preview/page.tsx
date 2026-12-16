@@ -908,9 +908,11 @@ export default function PreviewPage() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-sm font-semibold text-muted-foreground">부동산 뉴스·영상 — 미수집(섹션 자체가 숨겨져야 함)</h2>
+        <h2 className="text-sm font-semibold text-muted-foreground">부동산 뉴스·영상 — 영상 미수집</h2>
         <div className="rounded-md border border-dashed border-border p-4 text-xs text-muted-foreground">
-          {'<RealestateMediaSection media={[]} />'} → null (아래에 카드가 안 보이면 정상)
+          {'<RealestateMediaSection media={[]} />'} → 기사 칸만 한 칸으로 보여야 정상. 기사는 DB가
+          아니라 화면이 /api/realestate-news로 바로 받는다(네이버 약관상 저장 금지) — 미리보기에선
+          키가 없어 '최근 기사가 없습니다'가 뜬다.
         </div>
         <RealestateMediaSection media={[]} />
       </section>

@@ -1,8 +1,13 @@
 name: Real Estate Media Collector
 
-# 부동산 실거래 수집(realestate.yml, 주 1회)·주식 파이프라인과 모두 분리해서
-# 매일 돈다. 뉴스·유튜브는 신선도가 생명이라 매일 갱신해야 하지만, 이 수집이
-# 실패했다고 다른 파이프라인까지 죽으면 안 된다.
+# 부동산 탭 상단 '관련 영상'(유튜브) 수집. 부동산 실거래 수집(realestate.yml, 주 1회)·
+# 주식 파이프라인과 모두 분리해서 돈다 — 이 수집이 실패했다고 다른 파이프라인까지
+# 죽으면 안 된다.
+#
+# **네이버 뉴스는 2026-12-16부터 여기서 받지 않는다.** NAVER API HUB 약관 검색 API
+# 특약 1.3이 검색 결과 저장을 금지해서, 부동산 기사는 화면이 열릴 때마다
+# frontend/app/api/realestate-news가 바로 받는다. 그래서 이 워크플로에는 네이버 키를
+# 넘기지 않는다. 매 실행은 표에 남은 옛 기사 행을 먼저 지운다.
 on:
   schedule:
     # 4시간마다(하루 6회) — 하루 1회로는 오전 4시 이후에 나온 뉴스·영상이 다음날까지
@@ -16,9 +21,8 @@ on:
     # (완전히 피할 수는 없어 05:15·13:15는 여유가 크고, 17:15·21:15는 그 직전
     # 파이프라인이 아직 돌고 있을 수도 있다 — 다만 이 수집 자체가 가벼워서
     # (보통 1분 안쪽) 겹쳐도 기능적으로 문제는 없고, 그저 동시 쓰기를 최대한
-    # 줄이려는 정도의 목적이다). API 호출량은 실행당 뉴스 1회·유튜브 1회뿐이라
-    # (realestate_media_main.py) 하루 6회로 늘려도 네이버(하루 25,000건)·
-    # 유튜브(하루 약 100회) 한도에 전혀 안 걸린다.
+    # 줄이려는 정도의 목적이다). API 호출량은 실행당 유튜브 1회뿐이라
+    # (realestate_media_main.py) 하루 6회여도 유튜브 한도(하루 약 100회)에 안 걸린다.
     - cron: '15 */4 * * *'
   workflow_dispatch: {}
 
@@ -49,8 +53,6 @@ jobs:
         run: |
           echo "SUPABASE_URL=${{ secrets.SUPABASE_URL }}" > pipeline/.env
           echo "SUPABASE_SERVICE_KEY=${{ secrets.SUPABASE_SERVICE_KEY }}" >> pipeline/.env
-          echo "NAVER_CLIENT_ID=${{ secrets.NAVER_CLIENT_ID }}" >> pipeline/.env
-          echo "NAVER_CLIENT_SECRET=${{ secrets.NAVER_CLIENT_SECRET }}" >> pipeline/.env
           echo "YOUTUBE_API_KEY=${{ secrets.YOUTUBE_API_KEY }}" >> pipeline/.env
 
       - name: Collect

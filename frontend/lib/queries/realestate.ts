@@ -58,6 +58,9 @@ export async function getRealestateMedia(): Promise<RealestateMediaRow[]> {
   const { data, error } = await supabase
     .from('realestate_media')
     .select(MEDIA_COLUMNS)
+    // 영상만 읽는다. 기사는 네이버 약관(검색 결과 저장 금지) 때문에 DB에 두지 않고
+    // 화면이 /api/realestate-news로 바로 받는다 — 옛 기사 행이 남아 있어도 읽지 않는다.
+    .eq('media_type', 'video')
     .order('published_at', { ascending: false })
     .limit(MEDIA_LIMIT)
   if (error) return []

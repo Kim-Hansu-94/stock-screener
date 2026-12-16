@@ -70,13 +70,15 @@ export interface NaverNewsItem {
 export function parseNaverItems(items: NaverNewsItem[]): ParsedNewsItem[] {
   return items
     .map((item) => {
-      // link는 보통 네이버 뉴스 페이지(모바일에서 읽기 편함), 없으면 원문 매체로.
-      const link = item.link || item.originallink || ''
+      // **원문 기사(originallink)를 먼저 쓴다.** NAVER API HUB 약관 검색 API 특약 1.2가
+      // "원본의 출처를 표시하고 원본으로 이동할 수 있는 링크를 제공"하라고 한다. 예전엔
+      // 모바일에서 읽기 편하다는 이유로 네이버 뉴스 페이지(link)를 먼저 썼다. 원문 주소가
+      // 비어 오는 기사(언론사가 원문을 안 준 경우)만 네이버 링크로 대신한다.
+      const link = item.originallink || item.link || ''
       return {
         title: stripMarkup(item.title ?? ''),
         url: link,
-        // 출처 이름은 원문 링크에서 뽑는다 — 네이버 링크만 보면 전부 "네이버뉴스"가 된다.
-        publisher: publisherFromUrl(item.originallink || link),
+        publisher: publisherFromUrl(link),
         publishedAt: toIsoDate(item.pubDate ?? ''),
       }
     })

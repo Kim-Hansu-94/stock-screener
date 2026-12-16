@@ -128,13 +128,14 @@ def test_replace_opportunity_snapshot_does_nothing_when_empty():
     assert "opportunity_snapshot" not in tables
 
 
-# ── 부동산 뉴스·유튜브 (오늘의 스냅샷, 날짜별 이력 없음) ──────────────────
+# ── 부동산 유튜브 (오늘의 스냅샷, 날짜별 이력 없음) ──────────────────────
+# 네이버 기사는 2026-12-16부터 이 표에 넣지 않는다(약관상 검색 결과 저장 금지).
 
 def test_replace_realestate_media_clears_the_table_first():
     client, tables = _client_with_per_table_mocks()
     db = ScreenerDB(client)
 
-    db.replace_realestate_media([{"media_type": "news", "title": "제목", "url": "https://x"}])
+    db.replace_realestate_media([{"media_type": "video", "title": "제목", "url": "https://x"}])
 
     assert tables["realestate_media"].delete.return_value.neq.call_args_list[0].args == ("id", 0)
     assert tables["realestate_media"].upsert.called
@@ -146,6 +147,13 @@ def test_replace_realestate_media_does_nothing_when_empty():
     client, tables = _client_with_per_table_mocks()
     ScreenerDB(client).replace_realestate_media([])
     assert "realestate_media" not in tables
+
+
+def test_purge_realestate_news_deletes_only_news_rows():
+    client, tables = _client_with_per_table_mocks()
+    ScreenerDB(client).purge_realestate_news()
+    eq = tables["realestate_media"].delete.return_value.eq
+    assert eq.call_args.args == ("media_type", "news")
 
 
 # ── 월봉 적립 (일봉 600일 보관 전제) ──────────────────────────────────────

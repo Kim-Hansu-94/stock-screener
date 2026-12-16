@@ -34,7 +34,7 @@ describe('toIsoDate', () => {
 })
 
 describe('parseNaverItems', () => {
-  it('원문 링크로 매체를 표시하고, 읽기 링크는 네이버 쪽을 쓴다', () => {
+  it('**링크는 원문 기사로 간다** — 약관 검색 API 특약 1.2(원본으로 이동할 수 있는 링크)', () => {
     const [item] = parseNaverItems([
       {
         title: '<b>SK하이닉스</b> 실적 발표',
@@ -44,8 +44,21 @@ describe('parseNaverItems', () => {
       },
     ])
     expect(item.title).toBe('SK하이닉스 실적 발표')
-    expect(item.url).toBe('https://n.news.naver.com/article/001/123')
+    expect(item.url).toBe('https://www.yna.co.kr/view/123')
     expect(item.publisher).toBe('연합뉴스')
+  })
+
+  it('원문 주소가 비어 온 기사만 네이버 뉴스 링크로 대신한다', () => {
+    const [item] = parseNaverItems([
+      { title: '원문 없음', link: 'https://n.news.naver.com/article/001/9', originallink: '' },
+    ])
+    expect(item.url).toBe('https://n.news.naver.com/article/001/9')
+    expect(item.publisher).toBe('네이버뉴스')
+  })
+
+  it('받은 순서를 그대로 지킨다 — 약관 1.2(순위를 수정할 수 없음)', () => {
+    const items = ['c', 'a', 'b'].map((t) => ({ title: t, originallink: `https://x.com/${t}` }))
+    expect(parseNaverItems(items).map((i) => i.title)).toEqual(['c', 'a', 'b'])
   })
 
   it('제목이나 링크가 빈 항목은 버린다', () => {

@@ -1,54 +1,26 @@
+import { StockNewsFeed } from '@/components/StockNewsFeed'
 import type { RealestateMediaRow } from '@/lib/types'
 
 interface RealestateMediaSectionProps {
   media: RealestateMediaRow[]
 }
 
-function formatRelativeDate(iso: string | null): string {
-  if (!iso) return ''
-  const diffMs = Date.now() - new Date(iso).getTime()
-  const diffHours = Math.floor(diffMs / (1000 * 60 * 60))
-  if (diffHours < 1) return '방금 전'
-  if (diffHours < 24) return `${diffHours}시간 전`
-  const diffDays = Math.floor(diffHours / 24)
-  if (diffDays < 7) return `${diffDays}일 전`
-  return new Date(iso).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })
-}
-
-/** 부동산 탭 홈 상단 — 관련 뉴스·유튜브 링크. 데이터가 없으면(API 키 미설정 등)
- * 섹션 자체를 숨긴다 — 빈 카드를 보여줄 이유가 없다. */
+/** 부동산 탭 홈 상단 — 관련 기사·유튜브 링크.
+ *
+ * **기사는 DB가 아니라 화면을 열 때마다 네이버에서 바로 받는다**(`/api/realestate-news`).
+ * NAVER API HUB 약관 검색 API 특약 1.3이 검색 결과의 저장을 금지해서다(2026-12-16 변경,
+ * 예전엔 파이프라인이 4시간마다 DB에 저장했다). 그래서 `media`에는 영상만 들어온다 —
+ * 혹시 옛 기사 행이 남아 있어도 여기서 한 번 더 걸러 화면에 띄우지 않는다.
+ * 기사 칸은 항상 그린다(받아 보기 전엔 있는지 모른다). */
 export function RealestateMediaSection({ media }: RealestateMediaSectionProps) {
-  const news = media.filter((m) => m.media_type === 'news').slice(0, 8)
   const videos = media.filter((m) => m.media_type === 'video').slice(0, 6)
-
-  if (news.length === 0 && videos.length === 0) return null
 
   return (
     <section className="rounded-xl bg-card p-5 shadow-[0_1px_2px_rgba(25,31,40,0.04),0_4px_16px_rgba(25,31,40,0.04)]">
       <h2 className="mb-4 text-base font-bold text-foreground">요즘 부동산 이슈</h2>
-      <div className="grid gap-5 md:grid-cols-2">
-        {news.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-xs font-semibold text-muted-foreground">관련 기사</h3>
-            <ul className="space-y-2.5">
-              {news.map((item) => (
-                <li key={item.url}>
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="block text-sm text-foreground hover:text-primary hover:underline"
-                  >
-                    {item.title}
-                  </a>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {item.source} · {formatRelativeDate(item.published_at)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+      <div className={`grid gap-5 ${videos.length > 0 ? 'md:grid-cols-2' : ''}`}>
+        {/* 약관 1.2 "독립적으로 노출" — 검색 결과는 자기 칸에만 두고 영상과 섞지 않는다. */}
+        <StockNewsFeed query="부동산" src="/api/realestate-news" title="관련 기사" />
 
         {videos.length > 0 && (
           <div>
